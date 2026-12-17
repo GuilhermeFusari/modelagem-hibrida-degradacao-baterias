@@ -81,6 +81,8 @@ def simulate(sc: Scenario, mechanisms=MECHANISMS, overrides: dict | None = None,
             raise
     summ = sol.summary_variables
     n = len(summ["Capacity [A.h]"])
+    if status == "ok" and n < n_total:
+        status = f"parou no ciclo {n} de {n_total} (protocolo inviável: a célula não chega ao limite)"
     df = pd.DataFrame({"cycle": np.arange(1, n + 1)})
     for col, var in SUMMARY_MAP.items():
         try:
