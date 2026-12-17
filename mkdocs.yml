@@ -1,0 +1,7 @@
+site_name: degrada
+docs_dir: docs
+nav:
+  - Início: index.md
+  - Dados: data_sources.md
+  - Métodos: metodos.md
+  - API: api.md
