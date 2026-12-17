@@ -159,3 +159,10 @@ class GRUEnsemble:
     def predict(self, X):
         p = self.predict_members(X)
         return p.mean(0), p.std(0)
+
+
+class SurrogateBundle:
+    """O que a API carrega: o modelo treinado, os parâmetros calibrados e metadados."""
+
+    def __init__(self, model, calibrated: dict, meta: dict):
+        self.model, self.calibrated, self.meta = model, calibrated, meta

@@ -9,6 +9,7 @@ trocar o argumento.
 from __future__ import annotations
 
 import hashlib
+import io
 import json
 from dataclasses import dataclass
 from multiprocessing import Pool
@@ -41,11 +42,14 @@ USAGE = {
     "discharge_C": Range(0.5, 4.0),
     "dod": Range(0.5, 1.0),
 }
-# Parâmetros de degradação (faixa em torno do OKane2022, uma década para cada lado)
+# Parâmetros de degradação: uma década para cada lado do valor de referência. A perda de
+# material ativo fica centrada no valor calibrado contra o Severson na Fase 2 (2,8e-8 s-1, 10x
+# abaixo do OKane2022); os demais, no OKane2022. Centrar no OKane2022 fazia 40% das simulações
+# colapsarem (SOH abaixo de 10% em 150 ciclos), uma região sem sentido físico para essas células.
 DEGRADATION = {
     "SEI solvent diffusivity [m2.s-1]": Range(2.5e-23, 2.5e-21, log=True),
     "Lithium plating kinetic rate constant [m.s-1]": Range(1e-10, 1e-8, log=True),
-    "Negative electrode LAM constant proportional term [s-1]": Range(2.8e-8, 2.8e-6, log=True),
+    "Negative electrode LAM constant proportional term [s-1]": Range(2.8e-9, 2.8e-7, log=True),
     "Negative electrode cracking rate": Range(3.9e-21, 3.9e-19, log=True),
 }
 INPUTS = list(USAGE) + list(DEGRADATION)
@@ -106,5 +110,5 @@ def generate(n: int, n_cycles: int = 150, chemistry: str = "lfp", seed: int = 0,
 def load(path: Path) -> dict:
     z = np.load(path, allow_pickle=False)
     d = {k: z[k] for k in z.files}
-    d["meta"] = pd.read_json(str(d["meta"]))
+    d["meta"] = pd.read_json(io.StringIO(str(d["meta"])))
     return d

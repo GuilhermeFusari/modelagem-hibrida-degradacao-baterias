@@ -10,5 +10,5 @@ if __name__ == "__main__":
     cyc = int(sys.argv[2]) if len(sys.argv) > 2 else 150
     seed = int(sys.argv[3]) if len(sys.argv) > 3 else 0
     out = Path(f"results/surrogate/dataset_lfp_n{n}_c{cyc}_s{seed}.npz")
-    d = generate(n, cyc, "lfp", seed=seed, processes=3, out=out)
+    d = generate(n, cyc, "lfp", seed=seed, processes=int(sys.argv[4]) if len(sys.argv) > 4 else 3, out=out)
     print(out, "ok:", int(d["ok"].sum()), "de", n, "hash", d["hash"])
