@@ -28,7 +28,7 @@ target-version = "py312"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]
-ignore = ["E501"]
+ignore = ["E501", "B008", "B905"]  # B008: padrão do FastAPI; B905: zip de tamanhos iguais
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
