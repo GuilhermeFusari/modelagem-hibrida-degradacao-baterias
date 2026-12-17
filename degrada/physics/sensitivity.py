@@ -18,6 +18,7 @@ from degrada.physics.scenarios import Scenario
 
 # log10 dos parâmetros, uma década para cada lado do OKane2022
 PROBLEM = {
+    "num_vars": 6,
     "names": [
         "SEI solvent diffusivity [m2.s-1]",
         "SEI growth activation energy [J.mol-1]",
