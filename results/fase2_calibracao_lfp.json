@@ -1,0 +1,8 @@
+{
+  "param": "Negative electrode LAM constant proportional term [s-1]",
+  "value": 2.784034136951356e-08,
+  "log10": -7.555325443846422,
+  "rmse": 0.01118787987424389,
+  "target_cells": 41,
+  "max_cycle": 492
+}

@@ -41,7 +41,7 @@ documentação em `/docs`).
 
 Notebooks em `notebooks/` (fonte legível em `notebooks/src/*.py`, formato jupytext):
 `00_fisica_basica`, `01_empirico`, `02_fisica_mecanismos`, `02b_calibracao`, `03_surrogate`,
-`04_previsao_precoce`.
+`04_previsao_precoce`, `04b_hibrido`.
 
 ## Resultados até agora
 
@@ -53,7 +53,11 @@ Tabela completa em `results/resultados.csv`.
 | 1 | NASA, par 24 °C x 43 °C com o mesmo protocolo | energia de ativação do desgaste por ciclagem 53 ± 7 kJ/mol |
 | 1 | generalizar para a CALCE sem ver nada dela | não funciona (RMSE 0,30): cada célula precisa do começo da própria curva |
 | 2 | mecanismos no PyBaMM | NMC: plating no frio, SEI no calor e na célula parada; LFP sem calibrar: perda de material ativo domina |
+| 2 | Sobol, 6 parâmetros de degradação do LFP | perda de material ativo explica quase toda a variância; SEI quase nada |
+| 2b | calibrar o LFP na mediana de 41 células do Severson | RMSE do SOH 0,011 até 490 ciclos; não reproduz o joelho |
+| 3 | surrogate (MLP + PCA) em condições fora do treino | RMSE do SOH 0,002, pior caso 0,018; cerca de 70 mil vezes mais rápido que o PyBaMM |
 | 4 | Severson "variance", teste primário / secundário | erro 16,9% / 11,3% (artigo: 14,7% / 11,4%) |
+| 4b | híbrido: features do Severson + parâmetros físicos ajustados nos 100 primeiros ciclos | erro 16,7% / 10,6%; ganho pequeno, dentro do ruído |
 
 ## Limitações conhecidas
 
@@ -65,6 +69,8 @@ Tabela completa em `results/resultados.csv`.
   acelera (plating), o oposto do que o termo prevê.
 - O LFP do PyBaMM usa parâmetros de degradação de outra célula (LG M50), calibrados só no
   parâmetro mais sensível, e o espelho do Severson não traz o protocolo de carga de cada célula.
+- Nos 100 primeiros ciclos a curva quase não cai, então os parâmetros físicos de cada célula
+  ficam mal determinados; por isso o híbrido quase não ganha do modelo puramente estatístico.
 - A previsão da API não estima o mecanismo dominante sem curvas de tensão.
 
 ## Licença

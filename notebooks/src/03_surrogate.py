@@ -188,7 +188,14 @@ print("salvo em models/surrogate_lfp.pt; parâmetros calibrados:", calib)
 # %% [markdown]
 # ## Leitura
 #
-# Ver a tabela de erro acima: o critério de "pronto" da Fase 3 pede o surrogate perto do PyBaMM
-# em condições novas e pelo menos mil vezes mais rápido. A faixa do ensemble mede só o quanto
-# as redes discordam entre si; ela não inclui o erro da física em relação à bateria real (esse
-# vem da calibração, Fase 2).
+# - **Critério de "pronto" atingido**: fora da região de treino o MLP erra em média 0,2 ponto de
+#   SOH (pior caso 1,8 ponto no fim da curva) e responde dezenas de milhares de vezes mais
+#   rápido que o PyBaMM.
+# - **O que fez diferença**: a primeira versão sorteava a perda de material ativo em torno do valor
+#   da LG M50 e errava 10 pontos de SOH. 40% das simulações colapsavam (SOH abaixo de 10%) ou
+#   paravam no meio, e a rede gastava capacidade aprendendo uma região sem sentido físico.
+#   Centrar a faixa no valor calibrado contra o Severson (Fase 2b) derrubou o erro 50 vezes.
+# - **MLP + PCA ganha do GRU** quando as condições são fixas. O GRU fica como opção para condições
+#   que mudam no meio do caminho.
+# - **Faixa**: o ensemble cobre cerca de 87% (MLP), abaixo dos 95%, e mede só o quanto as redes
+#   discordam entre si. O erro da física contra a bateria real vem da calibração, à parte.

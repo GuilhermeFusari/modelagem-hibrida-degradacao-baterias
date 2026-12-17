@@ -1,0 +1,9 @@
+{
+  "n": 400,
+  "n_ok": 249,
+  "n_cycles": 150,
+  "chemistry": "lfp",
+  "seed": 0,
+  "pybamm": "26.12.0.0",
+  "hash": "08da6d38faae"
+}
