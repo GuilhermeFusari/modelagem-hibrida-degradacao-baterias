@@ -27,14 +27,17 @@ PARAMS = ("A", "Ea", "z1", "B", "Eb", "z2")
 
 # Valores de partida e priors (J/mol para as energias). Faixas típicas da literatura:
 # calendário 24 a 50 kJ/mol, ciclagem 20 a 40 kJ/mol (Wang et al. 2011 usa 31,5 kJ/mol).
-DEFAULTS = {"A": 0.005, "Ea": 35_000.0, "z1": 0.5, "B": 0.0005, "Eb": 30_000.0, "z2": 0.8}
+DEFAULTS = {"A": 0.005, "Ea": 35_000.0, "z1": 0.5, "B": 0.0005, "Eb": 30_000.0, "z2": 1.0}
+# Com uso constante, tempo e Ah crescem juntos e os dois termos trocam de papel. Fixar os
+# expoentes na física (SEI em raiz do tempo, desgaste linear em Ah) resolve a ambiguidade.
+PHYSICAL_EXPONENTS = {"z1": 0.5, "z2": 1.0}
 PRIORS = {
     "log_A": (np.log(0.005), 2.0),
     "Ea": (35_000.0, 10_000.0),
-    "z1": (0.5, 0.15),
+    "z1": (0.5, 0.05),
     "log_B": (np.log(0.0005), 2.0),
     "Eb": (30_000.0, 10_000.0),
-    "z2": (0.8, 0.3),
+    "z2": (1.0, 0.15),
 }
 
 
@@ -89,6 +92,9 @@ class FitResult:
         x0 = _to_x(self.params, self.free)
         cov = self.cov if self.cov is not None else np.zeros((len(x0), len(x0)))
         xs = rng.multivariate_normal(x0, cov, size=n, check_valid="ignore")
+        lo = np.array([_BOUNDS[k][0] for k in self.free])
+        hi = np.array([_BOUNDS[k][1] for k in self.free])
+        xs = np.clip(xs, lo, hi)  # amostras respeitam os mesmos limites do ajuste
         rows = [{**self.fixed, **_from_x(x, self.free)} for x in xs]
         df = pd.DataFrame(rows)
         df["sigma"] = self.resid_sd
@@ -96,6 +102,8 @@ class FitResult:
 
 
 _LOG = {"A", "B"}
+_BOUNDS = {"A": (np.log(1e-8), np.log(1.0)), "B": (np.log(1e-9), np.log(1.0)),
+           "Ea": (5e3, 120e3), "Eb": (5e3, 120e3), "z1": (0.2, 1.2), "z2": (0.2, 2.0)}
 
 
 def _to_x(p, free):
@@ -117,8 +125,7 @@ def fit_least_squares(d: pd.DataFrame, fixed: dict | None = None, x0: dict | Non
         free = tuple(k for k in free if k not in ("A", "Ea", "z1"))
         fixed.setdefault("Ea", DEFAULTS["Ea"])
         fixed.setdefault("z1", DEFAULTS["z1"])
-    bounds_map = {"A": (np.log(1e-8), np.log(1.0)), "B": (np.log(1e-9), np.log(1.0)),
-                  "Ea": (5e3, 120e3), "Eb": (5e3, 120e3), "z1": (0.2, 1.2), "z2": (0.2, 2.0)}
+    bounds_map = _BOUNDS
     lo = [bounds_map[k][0] for k in free]
     hi = [bounds_map[k][1] for k in free]
     y = d["soh"].to_numpy()

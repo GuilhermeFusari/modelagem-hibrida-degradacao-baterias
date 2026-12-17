@@ -1,0 +1,23 @@
+data,fase,modelo,dataset,protocolo,celula,rmse_soh,erro_rul_ciclos,erro_vida_pct,cobertura_95,observacao
+2026-12-17,4,severson_variance,severson,train,todas,,122.0,16.18,0.951,"vida até 80%; Qdlin recalculado 3,5-2,0 V"
+2026-12-17,4,severson_variance,severson,test1,todas,,136.0,16.92,0.977,"vida até 80%; Qdlin recalculado 3,5-2,0 V"
+2026-12-17,4,severson_variance,severson,test2,todas,,173.4,11.26,1.0,"vida até 80%; Qdlin recalculado 3,5-2,0 V"
+2026-12-17,4,severson_variance,severson,test1_sem_atipica,todas,,136.3,15.37,1.0,"vida até 80%; Qdlin recalculado 3,5-2,0 V"
+2026-12-17,4,media_treino,severson,train,todas,,327.2,29.63,0.951,prevê a vida média do treino
+2026-12-17,4,media_treino,severson,test1,todas,,400.7,35.0,0.884,prevê a vida média do treino
+2026-12-17,4,media_treino,severson,test2,todas,,490.9,35.77,0.9,prevê a vida média do treino
+2026-12-17,4,media_treino,severson,test1_sem_atipica,todas,,398.8,28.2,0.905,prevê a vida média do treino
+2026-12-17,4,gbr_arvores,severson,train,todas,,40.5,2.05,0.927,GBR 11 features dos 100 primeiros ciclos; IC por quantis
+2026-12-17,4,gbr_arvores,severson,test1,todas,,180.4,15.79,0.837,GBR 11 features dos 100 primeiros ciclos; IC por quantis
+2026-12-17,4,gbr_arvores,severson,test2,todas,,253.3,12.45,0.85,GBR 11 features dos 100 primeiros ciclos; IC por quantis
+2026-12-17,4,gbr_arvores,severson,test1_sem_atipica,todas,,179.4,12.68,0.857,GBR 11 features dos 100 primeiros ciclos; IC por quantis
+2026-12-17,4,severson_variance_joelho,severson,train,todas,,89.2,16.39,0.951,alvo = ciclo do joelho (Bacon-Watts)
+2026-12-17,4,severson_variance_joelho,severson,test1,todas,,106.6,18.52,0.977,alvo = ciclo do joelho (Bacon-Watts)
+2026-12-17,4,severson_variance_joelho,severson,test2,todas,,146.3,11.89,1.0,alvo = ciclo do joelho (Bacon-Watts)
+2026-12-17,4,severson_variance_joelho,severson,test1_sem_atipica,todas,,106.5,15.69,1.0,alvo = ciclo do joelho (Bacon-Watts)
+2026-12-17,1,empirico_LS_Arrhenius_livre,nasa_pcoe,leave_one_cell_out,todas,0.10499459256321242,,,0.936101112052199,"Ea=5 kJ/mol, Eb=5 kJ/mol"
+2026-12-17,1,empirico_LS_expoentes_fisicos+conformal,oxford,corte_30%,todas,0.015339548793304774,510.7684865744761,,0.9298710344987051,fim de vida dentro da faixa em 88%
+2026-12-17,1,empirico_LS_expoentes_fisicos+conformal,oxford,corte_40%,todas,0.015089453423761818,376.70104803063856,,0.8971651125341722,fim de vida dentro da faixa em 88%
+2026-12-17,1,empirico_LS_expoentes_fisicos+conformal,oxford,corte_50%,todas,0.015046355838592458,317.1756923424117,,0.934623696923468,fim de vida dentro da faixa em 100%
+2026-12-17,1,empirico_LS_Arrhenius,nasa_pcoe,leave_one_cell_out_24C_vs_43C_4A,7 células,0.011552931148979723,,,0.924908424908425,Eb=53±7 kJ/mol; só termo de ciclagem
+2026-12-17,1,empirico_LS_oxford+nasa,calce_cs2,generalizacao,todas,0.29745413396811615,,,0.13819511184140015,química e protocolo diferentes; temperatura assumida 25 °C

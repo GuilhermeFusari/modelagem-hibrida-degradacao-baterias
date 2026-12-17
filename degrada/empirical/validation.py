@@ -70,3 +70,40 @@ def _summary(cell_id, test, band, fit) -> dict:
         "eol_pred_in_window": pred_eol,
         "params": fit.params,
     }
+
+
+def early_split_conformal(d: pd.DataFrame, cell_id: str, frac: float = 0.4,
+                          fixed: dict | None = None, level: float = 0.95) -> dict:
+    """Corte precoce com a faixa calibrada nas OUTRAS células (predição conformal).
+
+    Para cada outra célula: ajusta nos primeiros ``frac`` e mede |real - previsto| / meia-largura
+    da faixa no trecho de teste. O quantil ``level`` dessas razões vira o fator que alarga a
+    faixa da célula alvo. A célula alvo não entra na calibração.
+    """
+    ratios = []
+    for other in d["cell_id"].unique():
+        if other == cell_id:
+            continue
+        r = early_split(d, other, frac=frac, fixed=fixed, extend_to_eol=False)
+        half = (r["band"]["hi"] - r["band"]["lo"]) / 2
+        ratios.append(np.abs(r["test"]["soh"].to_numpy() - r["band"]["mid"].to_numpy())
+                       / np.maximum(half.to_numpy(), 1e-9))
+    k = float(np.quantile(np.concatenate(ratios), level)) if ratios else 1.0
+    k = max(k, 1.0)
+    r = early_split(d, cell_id, frac=frac, fixed=fixed)
+    for name in ("band",):
+        b = r[name]
+        half = (b["hi"] - b["lo"]) / 2 * k
+        b["lo"], b["hi"] = b["mid"] - half, b["mid"] + half
+    r["coverage_95"] = coverage(r["test"]["soh"], r["band"]["lo"], r["band"]["hi"])
+    r["conformal_k"] = k
+    # fim de vida com a faixa alargada
+    c = d[d["cell_id"] == cell_id].sort_values("cycle").reset_index(drop=True)
+    fut = pd.concat([r["test"], extend_usage(c, n_future=int(c["cycle"].max() * 2))],
+                    ignore_index=True)
+    fb = predictive_band(r["fit"], fut)
+    half = (fb["hi"] - fb["lo"]) / 2 * k
+    fb["lo"], fb["hi"] = fb["mid"] - half, fb["mid"] + half
+    r["eol_pred"], r["eol_lo"], r["eol_hi"] = _eol_from_band(fut["cycle"], fb)
+    r["future"], r["future_band"] = fut, fb
+    return r
