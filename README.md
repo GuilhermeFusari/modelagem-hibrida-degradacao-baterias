@@ -1,0 +1,72 @@
+# degrada
+
+Simulador aberto que prevê a saúde (SOH) e a vida útil restante (RUL) de células de lítio,
+juntando física (PyBaMM) e IA.
+
+- **SOH**: capacidade atual dividida pela capacidade de fábrica.
+- **RUL**: ciclos que faltam até o SOH chegar a 80%, o fim de vida usual.
+
+![Previsão na Oxford](docs/img/oxford_previsao.png)
+
+*Ajuste nos primeiros 40% da curva de cada célula da Oxford e previsão do resto, com a faixa de
+95% calibrada nas outras células.*
+
+## Rodar em 3 comandos
+
+```bash
+uv venv --python 3.12 && uv pip install -e ".[api,surrogate,dev]"
+```
+
+```bash
+.venv/bin/python scripts/download_oxford.py
+```
+
+```bash
+.venv/bin/streamlit run app/streamlit_app.py
+```
+
+A API: `.venv/bin/uvicorn api.main:app` (rotas `/predict`, `/simulate`, `/compare`, `/health`;
+documentação em `/docs`).
+
+## O que tem aqui
+
+| camada | módulo | o que faz |
+|---|---|---|
+| dados | `degrada.io` | NASA PCoE, Oxford, Severson/Attia e CALCE numa tabela padrão (célula, ciclo, tempo, temperatura, Ah acumulado, capacidade, resistência) |
+| empírica | `degrada.empirical` | perda = calendário (√t) + ciclagem (Ah), com Arrhenius; mínimos quadrados, PyMC e faixa conformal |
+| física | `degrada.physics` | cenários PyBaMM (SPMe) com SEI, plating, rachadura e perda de material ativo; NMC (OKane2022) e LFP (Prada2013 + degradação); sensibilidade de Sobol; calibração |
+| surrogate | `degrada.surrogate` | gerador por Latin Hypercube, MLP sobre PCA da curva e GRU ciclo a ciclo, ensemble de 5 redes |
+| previsão precoce | `degrada.early` | baseline de Severson et al. 2019 (variance), árvores, joelho por Bacon-Watts |
+| produto | `api/`, `app/`, `degrada.service` | FastAPI e demo em Streamlit |
+
+Notebooks em `notebooks/` (fonte legível em `notebooks/src/*.py`, formato jupytext):
+`00_fisica_basica`, `01_empirico`, `02_fisica_mecanismos`, `02b_calibracao`, `03_surrogate`,
+`04_previsao_precoce`.
+
+## Resultados até agora
+
+Tabela completa em `results/resultados.csv`.
+
+| fase | o quê | resultado |
+|---|---|---|
+| 1 | Oxford, ajuste em 40% da curva, prevê o resto | RMSE do SOH 0,015; faixa de 95% cobre 90% da curva real; fim de vida real dentro da faixa em 7 de 8 células |
+| 1 | NASA, par 24 °C x 43 °C com o mesmo protocolo | energia de ativação do desgaste por ciclagem 53 ± 7 kJ/mol |
+| 1 | generalizar para a CALCE sem ver nada dela | não funciona (RMSE 0,30): cada célula precisa do começo da própria curva |
+| 2 | mecanismos no PyBaMM | NMC: plating no frio, SEI no calor e na célula parada; LFP sem calibrar: perda de material ativo domina |
+| 4 | Severson "variance", teste primário / secundário | erro 16,9% / 11,3% (artigo: 14,7% / 11,4%) |
+
+## Limitações conhecidas
+
+- Os sites oficiais dos dados estavam fora do alcance; os arquivos vêm de espelhos públicos
+  no GitHub, fixados por commit e conferidos por sha256 (`docs/data_sources.md`). A curva Qdlin
+  do Severson foi recalculada pelo espelho (3,5 V a 2,0 V, o original vai de 3,6 V), o que
+  explica parte da diferença para o artigo.
+- O modelo empírico com Arrhenius só vale da temperatura ambiente para cima: no frio a perda
+  acelera (plating), o oposto do que o termo prevê.
+- O LFP do PyBaMM usa parâmetros de degradação de outra célula (LG M50), calibrados só no
+  parâmetro mais sensível, e o espelho do Severson não traz o protocolo de carga de cada célula.
+- A previsão da API não estima o mecanismo dominante sem curvas de tensão.
+
+## Licença
+
+MIT.

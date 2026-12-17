@@ -15,7 +15,6 @@ data,fase,modelo,dataset,protocolo,celula,rmse_soh,erro_rul_ciclos,erro_vida_pct
 2026-12-17,4,severson_variance_joelho,severson,test1,todas,,106.6,18.52,0.977,alvo = ciclo do joelho (Bacon-Watts)
 2026-12-17,4,severson_variance_joelho,severson,test2,todas,,146.3,11.89,1.0,alvo = ciclo do joelho (Bacon-Watts)
 2026-12-17,4,severson_variance_joelho,severson,test1_sem_atipica,todas,,106.5,15.69,1.0,alvo = ciclo do joelho (Bacon-Watts)
-2026-12-17,1,empirico_LS_Arrhenius_livre,nasa_pcoe,leave_one_cell_out,todas,0.10499459256321242,,,0.936101112052199,"Ea=5 kJ/mol, Eb=5 kJ/mol"
 2026-12-17,1,empirico_LS_expoentes_fisicos+conformal,oxford,corte_30%,todas,0.015339548793304774,510.7684865744761,,0.9298710344987051,fim de vida dentro da faixa em 88%
 2026-12-17,1,empirico_LS_expoentes_fisicos+conformal,oxford,corte_40%,todas,0.015089453423761818,376.70104803063856,,0.8971651125341722,fim de vida dentro da faixa em 88%
 2026-12-17,1,empirico_LS_expoentes_fisicos+conformal,oxford,corte_50%,todas,0.015046355838592458,317.1756923424117,,0.934623696923468,fim de vida dentro da faixa em 100%
