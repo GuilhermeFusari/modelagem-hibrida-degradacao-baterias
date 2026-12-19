@@ -115,11 +115,10 @@ def simulate_scenario(temperature_C: float, charge_C: float, discharge_C: float,
         from degrada.surrogate.generator import DEGRADATION
         x = [temperature_C, charge_C, discharge_C, dod] + [
             sur.calibrated.get(k, np.sqrt(r.lo * r.hi)) for k, r in DEGRADATION.items()]
-        mean, sd = sur.model.predict(np.array([x], float))
+        mean, lo, hi = sur.model.predict_band(np.array([x], float))
         cyc = np.arange(1, mean.shape[1] + 1) * getattr(sur.model, "stride", 1)
-        lo, hi = mean[0] - 1.96 * sd[0], mean[0] + 1.96 * sd[0]
         return {"fonte": "surrogate", "cycle": cyc.tolist(), "mid": mean[0].tolist(),
-                "lo": lo.tolist(), "hi": hi.tolist()}
+                "lo": lo[0].tolist(), "hi": hi[0].tolist()}
     from degrada.physics import Scenario, simulate
     n = n_cycles or 100
     df = simulate(Scenario("api", "lfp", "cycle", temperature_C, n, charge_C=charge_C,

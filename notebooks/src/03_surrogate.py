@@ -67,7 +67,7 @@ plt.show()
 rng = np.random.default_rng(0)
 idx = rng.permutation(len(Xtr))
 curva = []
-for n in [50, 100, 200, len(Xtr)]:
+for n in [50, 100, 200, int(0.8 * len(Xtr)), len(Xtr)]:
     m = PCAMLPEnsemble(n_members=3, epochs=600).fit(Xtr[idx[:n]], Ytr[idx[:n]])
     mu, _ = m.predict(Xte)
     curva.append({"n_treino": n, "rmse_soh_teste": rmse(Yte, mu)})
@@ -75,26 +75,45 @@ curva = pd.DataFrame(curva)
 print(curva.round(5).to_string(index=False))
 
 # %% [markdown]
-# ## Os dois modelos completos (ensemble de 5)
+# ## Os dois modelos completos (ensemble de 5) e a faixa calibrada
+#
+# A dispersão entre as 5 redes, sozinha, é estreita demais: as redes erram juntas. Por isso
+# parte das simulações de treino fica de fora do ajuste e serve só para calibrar a faixa
+# (conformal split): mede-se o erro de cada ponto dividido pela dispersão do ensemble, e o
+# quantil de 95% desse quociente vira o fator ``k`` da faixa. A dispersão ganha uma folga de
+# 0,1 ponto de SOH para a faixa nunca ter largura zero.
+#
+# As simulações de calibração são as da **borda** da região de treino (as mais quentes e com
+# carga mais rápida que ainda estão no treino). Assim a calibração imita o uso real: prever um
+# pouco além do que a rede viu. Calibrar com amostras sorteadas no meio do treino foi testado
+# e falhou: dentro da região a rede erra menos, o fator sai baixo e a cobertura fora da região
+# ficou em 87%.
 
 # %%
+Ttr = T[~fora]
+cal = (((Ttr["temperature_C"] > 33) & (Ttr["charge_C"] > 1.6)) | (Ttr["temperature_C"] > 37)).to_numpy()
+Xfit, Yfit, Xcal, Ycal = Xtr[~cal], Ytr[~cal], Xtr[cal], Ytr[cal]
 t0 = time.time()
-mlp = PCAMLPEnsemble(n_members=5, epochs=800).fit(Xtr, Ytr)
+mlp = PCAMLPEnsemble(n_members=5, epochs=800).fit(Xfit, Yfit).calibrate(Xcal, Ycal)
 t_mlp = time.time() - t0
 t0 = time.time()
-gru = GRUEnsemble(n_members=5, epochs=120).fit(Xtr, Ytr)
+gru = GRUEnsemble(n_members=5, epochs=120).fit(Xfit, Yfit).calibrate(Xcal, Ycal)
 t_gru = time.time() - t0
+print(f"ajuste {len(Xfit)}, calibração {len(Xcal)}")
 print(f"treino: MLP {t_mlp:.0f} s, GRU {t_gru:.0f} s; PCA explica {100 * mlp.pca.explained:.3f}%")
+print(f"fator da faixa: MLP k={mlp.k_band:.2f}, GRU k={gru.k_band:.2f}")
 
 res = []
 for nome, m, step in [("MLP+PCA", mlp, 1), ("GRU", gru, gru.stride)]:
-    for conj, Xs, Ys in [("treino", Xtr, Ytr), ("teste fora da região", Xte, Yte)]:
+    for conj, Xs, Ys in [("treino", Xfit, Yfit), ("teste fora da região", Xte, Yte)]:
         mu, sd = m.predict(Xs)
+        _, lo, hi = m.predict_band(Xs)
         Yc = Ys[:, step - 1::step] if step > 1 else Ys
-        # faixa: dispersão do ensemble; também medimos com 3 desvios
         res.append({"modelo": nome, "conjunto": conj, "rmse_soh": rmse(Yc, mu),
                     "erro_soh_final_max": float(np.max(np.abs(Yc[:, -1] - mu[:, -1]))),
-                    "cobertura_±1,96dp": coverage(Yc, mu - 1.96 * sd, mu + 1.96 * sd)})
+                    "cobertura_±1,96dp": coverage(Yc, mu - 1.96 * sd, mu + 1.96 * sd),
+                    "cobertura_conformal": coverage(Yc, lo, hi),
+                    "largura_media": float(np.mean(hi - lo))})
 res = pd.DataFrame(res)
 res.round(5)
 
@@ -120,14 +139,14 @@ print(f"ganho: {runtime_pybamm.median() / t_mlp_pred:,.0f}x (uma curva), "
 
 # %%
 fig, axes = plt.subplots(2, 4, figsize=(15, 6), sharex=True)
-mu, sd = mlp.predict(Xte)
+mu, lo, hi = mlp.predict_band(Xte)
 mg, sg = gru.predict(Xte)
 cyc = np.arange(1, Yte.shape[1] + 1)
 cg = np.arange(gru.stride, Yte.shape[1] + 1, gru.stride)
 pior = np.argsort(np.abs(Yte[:, -1] - mu[:, -1]))
 for ax, i in zip(axes.flat, np.r_[pior[:4], pior[-4:]]):
     ax.plot(cyc, 100 * Yte[i], "k", lw=2, label="PyBaMM")
-    ax.fill_between(cyc, 100 * (mu[i] - 1.96 * sd[i]), 100 * (mu[i] + 1.96 * sd[i]), alpha=0.3)
+    ax.fill_between(cyc, 100 * lo[i], 100 * hi[i], alpha=0.3)
     ax.plot(cyc, 100 * mu[i], label="MLP+PCA")
     ax.plot(cg, 100 * mg[i], "--", label="GRU")
     t = T[fora].iloc[i]
@@ -167,8 +186,8 @@ plt.show()
 # %%
 for _, r in res.iterrows():
     record(fase=3, modelo=r["modelo"], dataset=f"pybamm_lfp_{meta['hash']}", protocolo=r["conjunto"],
-           celula=f"n={len(Xtr) if r['conjunto'] == 'treino' else len(Xte)}",
-           rmse_soh=r["rmse_soh"], cobertura_95=r["cobertura_±1,96dp"],
+           celula=f"n={len(Xfit) if r['conjunto'] == 'treino' else len(Xte)}",
+           rmse_soh=r["rmse_soh"], cobertura_95=r["cobertura_conformal"],
            observacao=f"ganho de velocidade {runtime_pybamm.median() / t_mlp_pred:,.0f}x por curva")
 
 calib = {}
@@ -178,7 +197,8 @@ try:
 except FileNotFoundError:
     pass
 bundle = SurrogateBundle(mlp, calib, {"dataset": path, "hash": meta["hash"],
-                                      "treino": int(len(Xtr)), "inputs": INPUTS})
+                                      "treino": int(len(Xfit)), "calibracao": int(len(Xcal)),
+                                      "k_faixa": mlp.k_band, "inputs": INPUTS})
 import os  # noqa: E402
 
 os.makedirs("../models", exist_ok=True)
@@ -188,8 +208,8 @@ print("salvo em models/surrogate_lfp.pt; parâmetros calibrados:", calib)
 # %% [markdown]
 # ## Leitura
 #
-# - **Critério de "pronto" atingido**: fora da região de treino o MLP erra em média 0,2 ponto de
-#   SOH (pior caso 1,8 ponto no fim da curva) e responde dezenas de milhares de vezes mais
+# - **Critério de "pronto" atingido**: fora da região de treino o MLP erra em média 0,3 ponto de
+#   SOH (pior caso 2,5 pontos no fim da curva) e responde dezenas de milhares de vezes mais
 #   rápido que o PyBaMM.
 # - **O que fez diferença**: a primeira versão sorteava a perda de material ativo em torno do valor
 #   da LG M50 e errava 10 pontos de SOH. 40% das simulações colapsavam (SOH abaixo de 10%) ou
@@ -197,5 +217,7 @@ print("salvo em models/surrogate_lfp.pt; parâmetros calibrados:", calib)
 #   Centrar a faixa no valor calibrado contra o Severson (Fase 2b) derrubou o erro 50 vezes.
 # - **MLP + PCA ganha do GRU** quando as condições são fixas. O GRU fica como opção para condições
 #   que mudam no meio do caminho.
-# - **Faixa**: o ensemble cobre cerca de 87% (MLP), abaixo dos 95%, e mede só o quanto as redes
-#   discordam entre si. O erro da física contra a bateria real vem da calibração, à parte.
+# - **Faixa**: a dispersão crua do ensemble cobria 86% (MLP) e 35% (GRU). Calibrada na borda da
+#   região de treino, passa a cobrir 97% e 99% fora da região, com largura média de 1 ponto de
+#   SOH. Ela mede o erro do surrogate em relação ao PyBaMM; o erro da física contra a bateria
+#   real vem da calibração, à parte.

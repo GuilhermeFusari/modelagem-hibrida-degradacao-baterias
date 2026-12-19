@@ -100,7 +100,30 @@ def _train(model, xb, yb, epochs, lr, weight_decay=1e-5, batch=64, seed=0, verbo
     return model
 
 
-class PCAMLPEnsemble:
+class _Banded:
+    """Faixa conformal (split): ``k * (dp do ensemble + folga)``, com ``k`` tirado de
+    simulações que as redes não viram no treino. Sem calibrar, usa 1,96 dp."""
+
+    k_band: float = 1.96
+    sd_floor: float = 0.0
+
+    def calibrate(self, X, Y, alpha: float = 0.05, sd_floor: float = 1e-3):
+        mu, sd = self.predict(X)
+        step = getattr(self, "stride", 1)
+        Yc = Y[:, step - 1::step] if step > 1 else Y
+        s = (np.abs(Yc - mu) / (sd + sd_floor + 1e-12)).ravel()
+        q = min(1.0, np.ceil((len(s) + 1) * (1 - alpha)) / len(s))
+        self.k_band, self.sd_floor, self.alpha = float(np.quantile(s, q)), sd_floor, alpha
+        return self
+
+    def predict_band(self, X):
+        """Média, limite inferior e superior da faixa."""
+        mu, sd = self.predict(X)
+        w = self.k_band * (sd + self.sd_floor)
+        return mu, mu - w, mu + w
+
+
+class PCAMLPEnsemble(_Banded):
     """Entradas -> coeficientes PCA da curva de SOH; 5 redes com sementes diferentes."""
 
     def __init__(self, n_members=5, k=8, width=128, depth=3, epochs=800, lr=2e-3):
@@ -131,7 +154,7 @@ class PCAMLPEnsemble:
         return p.mean(0), p.std(0)
 
 
-class GRUEnsemble:
+class GRUEnsemble(_Banded):
     def __init__(self, n_members=5, hidden=64, epochs=150, lr=3e-3, stride=5):
         self.n_members, self.hidden, self.epochs, self.lr = n_members, hidden, epochs, lr
         self.stride = stride  # um passo do GRU = ``stride`` ciclos

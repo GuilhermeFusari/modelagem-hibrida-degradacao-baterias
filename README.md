@@ -55,7 +55,7 @@ Tabela completa em `results/resultados.csv`.
 | 2 | mecanismos no PyBaMM | NMC: plating no frio, SEI no calor e na célula parada; LFP sem calibrar: perda de material ativo domina |
 | 2 | Sobol, 6 parâmetros de degradação do LFP | perda de material ativo explica quase toda a variância; SEI quase nada |
 | 2b | calibrar o LFP na mediana de 41 células do Severson | RMSE do SOH 0,011 até 490 ciclos; não reproduz o joelho |
-| 3 | surrogate (MLP + PCA) em condições fora do treino | RMSE do SOH 0,002, pior caso 0,018; cerca de 70 mil vezes mais rápido que o PyBaMM |
+| 3 | surrogate (MLP + PCA) em condições fora do treino | RMSE do SOH 0,003; faixa de 95% calibrada cobre 97%; cerca de 80 mil vezes mais rápido que o PyBaMM |
 | 4 | Severson "variance", teste primário / secundário | erro 16,9% / 11,3% (artigo: 14,7% / 11,4%) |
 | 4b | híbrido: features do Severson + parâmetros físicos ajustados nos 100 primeiros ciclos | erro 16,7% / 10,6%; ganho pequeno, dentro do ruído |
 

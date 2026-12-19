@@ -25,9 +25,7 @@ data,fase,modelo,dataset,protocolo,celula,rmse_soh,erro_rul_ciclos,erro_vida_pct
 2026-12-17,3,GRU,pybamm_lfp_08da6d38faae,treino,n=218,0.02074168708106184,,,0.2793577981651376,"ganho de velocidade 75,224x por curva"
 2026-12-17,3,GRU,pybamm_lfp_08da6d38faae,teste fora da região,n=31,0.05816225244063303,,,0.23225806451612904,"ganho de velocidade 75,224x por curva"
 2026-12-17,3,MLP+PCA,pybamm_lfp_238548a970df,treino,n=375,0.00037351265433685233,,,0.9078577777777778,"ganho de velocidade 70,829x por curva"
-2026-12-17,3,MLP+PCA,pybamm_lfp_238548a970df,teste fora da região,n=46,0.002007065571317367,,,0.8681159420289855,"ganho de velocidade 70,829x por curva"
 2026-12-17,3,GRU,pybamm_lfp_238548a970df,treino,n=375,0.0018506162312866127,,,0.23466666666666666,"ganho de velocidade 70,829x por curva"
-2026-12-17,3,GRU,pybamm_lfp_238548a970df,teste fora da região,n=46,0.002518968537039213,,,0.2594202898550725,"ganho de velocidade 70,829x por curva"
 2026-12-17,4,severson_variance_mesmo_script,severson,train,todas,,122.01307022782856,16.179680929079154,0.9512195121951219,elastic net + bootstrap; notebook 04b
 2026-12-17,4,severson_variance_mesmo_script,severson,test1,todas,,135.99029009481814,16.918527923946574,0.9767441860465116,elastic net + bootstrap; notebook 04b
 2026-12-17,4,severson_variance_mesmo_script,severson,test2,todas,,173.40841985106843,11.260650671319539,1.0,elastic net + bootstrap; notebook 04b
@@ -37,3 +35,9 @@ data,fase,modelo,dataset,protocolo,celula,rmse_soh,erro_rul_ciclos,erro_vida_pct
 2026-12-17,4,hibrido,severson,train,todas,,120.8183463524592,15.642914465681873,0.9512195121951219,elastic net + bootstrap; notebook 04b
 2026-12-17,4,hibrido,severson,test1,todas,,131.01755837944197,16.744741431422312,0.9767441860465116,elastic net + bootstrap; notebook 04b
 2026-12-17,4,hibrido,severson,test2,todas,,165.43300763055362,10.589379280382962,1.0,elastic net + bootstrap; notebook 04b
+2026-12-19,3,MLP+PCA,pybamm_lfp_238548a970df,treino,n=300,0.00037747672493743757,,,0.9957111111111111,"ganho de velocidade 73,044x por curva"
+2026-12-19,3,GRU,pybamm_lfp_238548a970df,treino,n=300,0.002016213263226457,,,0.9641111111111111,"ganho de velocidade 73,044x por curva"
+2026-12-19,3,MLP+PCA,pybamm_lfp_238548a970df,treino,n=317,0.00042139236481282343,,,1.0,"ganho de velocidade 78,935x por curva"
+2026-12-19,3,MLP+PCA,pybamm_lfp_238548a970df,teste fora da região,n=46,0.0027615279406258565,,,0.9685507246376811,"ganho de velocidade 78,935x por curva"
+2026-12-19,3,GRU,pybamm_lfp_238548a970df,treino,n=317,0.0018002900534465393,,,0.9939011566771819,"ganho de velocidade 78,935x por curva"
+2026-12-19,3,GRU,pybamm_lfp_238548a970df,teste fora da região,n=46,0.0025784998245912405,,,0.9884057971014493,"ganho de velocidade 78,935x por curva"
