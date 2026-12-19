@@ -1,0 +1,10 @@
+{
+  "n": 500,
+  "n_ok": 498,
+  "n_cycles": 200,
+  "chemistry": "lfp",
+  "mode": "severson",
+  "seed": 0,
+  "pybamm": "26.12.0.0",
+  "hash": "26401caa6232"
+}

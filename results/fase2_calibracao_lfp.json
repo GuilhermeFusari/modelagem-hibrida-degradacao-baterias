@@ -1,8 +1,21 @@
 {
-  "param": "Negative electrode LAM constant proportional term [s-1]",
-  "value": 2.784034136951356e-08,
-  "log10": -7.555325443846422,
-  "rmse": 0.01118787987424389,
+  "metodo": "grade 3x3 (perda de material ativo proporcional \u00e0 corrente x difusividade da SEI)",
+  "celula": {
+    "Negative particle diffusivity [m2.s-1]": 1.06e-13
+  },
+  "beta_lam_corrente": 3e-10,
+  "sei_difusividade": 2.5e-21,
+  "escolhido": {
+    "beta_lam_corrente": 3e-10,
+    "sei_difusividade": 2.5e-22,
+    "motivo": "a SEI quase n\u00e3o muda o erro (0,0093 a 0,0098); fica no valor padr\u00e3o do OKane2022"
+  },
+  "rmse_ate_420": 0.0093,
+  "capacidade": "a 4C (Ah do ciclo / 2)",
   "target_cells": 41,
-  "max_cycle": 492
+  "mecanismos": [
+    "SEI",
+    "plating",
+    "LAM"
+  ]
 }

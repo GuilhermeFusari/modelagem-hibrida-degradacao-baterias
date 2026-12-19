@@ -19,6 +19,9 @@ surrogate = ["torch"]
 api = ["fastapi", "uvicorn", "python-multipart", "streamlit"]
 dev = ["pytest", "ruff", "pre-commit", "jupyter", "nbconvert", "ipykernel"]
 
+[tool.setuptools.package-data]
+degrada = ["io/*.csv"]
+
 [tool.setuptools.packages.find]
 include = ["degrada*"]
 

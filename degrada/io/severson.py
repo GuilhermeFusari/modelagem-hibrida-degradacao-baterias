@@ -44,6 +44,7 @@ Nao ha politica de carga por celula no espelho (ficou faltando).
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import numpy as np
@@ -164,3 +165,36 @@ def load_severson_qdlin(
         "qdlin_Ah": np.stack(qs).astype(np.float32),
         "tdlin_C": np.stack(ts).astype(np.float32),
     }
+
+
+# Protocolo de carga de cada célula. O espelho dos dados não traz essa informação; a tabela
+# vem de outro repositório público que leu os .mat originais (campo ``policy_readable``),
+# Jayanthachar08/Capstone_Project@e2e4f3c, data/processed/cells_metadata.csv. Conferida com
+# os dados daqui: as 124 células presentes, vida útil idêntica em todas, e o mesmo protocolo
+# em outras quatro tabelas independentes.
+POLICIES_CSV = Path(__file__).with_name("severson_policies.csv")
+_POLICY_RE = re.compile(r"^([\d.]+)C\((\d+)%\)-([\d.]+)C?(-newstructure)?$")
+
+
+def parse_policy(policy: str) -> dict:
+    """``"5.4C(40%)-3.6C"`` -> C1 = 5,4C até 40% de carga, C2 = 3,6C de 40% a 80%.
+
+    De 80% a 100% todas as células carregam a 1C com tensão constante no fim; a descarga é a
+    4C. ``newstructure`` marca as células testadas com o procedimento revisado (pausas mais
+    curtas entre os passos).
+    """
+    m = _POLICY_RE.match(policy.strip())
+    if m is None:
+        raise ValueError(f"protocolo não reconhecido: {policy!r}")
+    return {"c1": float(m.group(1)), "soc1": int(m.group(2)) / 100, "c2": float(m.group(3)),
+            "newstructure": m.group(4) is not None}
+
+
+def severson_policies() -> pd.DataFrame:
+    """Uma linha por célula: cell_id, policy, cycle_life, c1, soc1, c2, newstructure, tempo de
+    carga estimado de 0 a 80% (minutos)."""
+    df = pd.read_csv(POLICIES_CSV)
+    parsed = pd.DataFrame([parse_policy(p) for p in df["policy"]])
+    df = pd.concat([df, parsed], axis=1)
+    df["t_0_80_min"] = 60 * (df["soc1"] / df["c1"] + (0.8 - df["soc1"]).clip(lower=0) / df["c2"])
+    return df

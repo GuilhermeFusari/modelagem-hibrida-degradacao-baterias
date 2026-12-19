@@ -53,3 +53,21 @@ def test_qdlin():
     v = np.log10(np.var(q[:, 1] - q[:, 0], axis=1))
     r = np.corrcoef(v, np.log10(z["cycle_life"]))[0, 1]
     assert r < -0.85
+
+
+def test_parse_policy():
+    from degrada.io import parse_policy
+
+    assert parse_policy("5.4C(40%)-3.6C") == {"c1": 5.4, "soc1": 0.4, "c2": 3.6, "newstructure": False}
+    p = parse_policy("4.8C(80%)-4.8C-newstructure")
+    assert p["soc1"] == 0.8 and p["newstructure"]
+    assert parse_policy("4C(31%)-5")["c2"] == 5.0
+
+
+def test_tabela_de_protocolos_completa():
+    from degrada.io import severson_policies
+
+    p = severson_policies()
+    assert len(p) == 124 and p["cell_id"].is_unique
+    assert p["c1"].between(1, 8).all() and p["c2"].between(3, 6).all()
+    assert p["soc1"].between(0.02, 0.8).all()

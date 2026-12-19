@@ -16,7 +16,14 @@ import numpy as np
 import pandas as pd
 import pybamm
 
-from degrada.physics.parameters import MECHANISMS, degradation_options, lfp_prada, nmc_okane
+from degrada.physics.parameters import (
+    CURRENT_LAM_KEY,
+    MECHANISMS,
+    apply_current_lam,
+    degradation_options,
+    lfp_prada,
+    nmc_okane,
+)
 from degrada.physics.scenarios import Scenario, experiment
 
 CACHE = Path(__file__).resolve().parents[2] / "results" / "cache"
@@ -38,39 +45,70 @@ def base_parameters(chemistry: str, nominal_capacity_Ah: float | None = None):
     return nmc_okane() if chemistry == "nmc" else lfp_prada(nominal_capacity_Ah)
 
 
-def _key(sc: Scenario, mechanisms, overrides, model, nominal) -> str:
-    blob = json.dumps({
-        "sc": sc.as_dict(), "mech": sorted(mechanisms), "ov": overrides, "model": model,
-        "nom": nominal, "pybamm": pybamm.__version__,
-    }, sort_keys=True, default=str)
+# Grade de tensão da curva Q(V) na descarga, a mesma do Qdlin do Severson (3,5 V a 2,0 V).
+QV_GRID = np.linspace(3.5, 2.0, 1000)
+
+
+def _key(sc: Scenario, mechanisms, overrides, model, nominal, qv_cycles=()) -> str:
+    d = {"sc": sc.as_dict(), "mech": sorted(mechanisms), "ov": overrides, "model": model,
+         "nom": nominal, "pybamm": pybamm.__version__}
+    if qv_cycles:
+        d["qv"] = sorted(qv_cycles)
+    blob = json.dumps(d, sort_keys=True, default=str)
     return hashlib.sha1(blob.encode()).hexdigest()[:16]
+
+
+def _discharge_qv(cyc) -> np.ndarray | None:
+    """Capacidade descarregada em função da tensão (grade ``QV_GRID``) no passo de descarga."""
+    for st in cyc.steps:
+        current = st["Current [A]"].entries
+        if np.median(current) > 0:  # corrente positiva = descarga no PyBaMM
+            q = st["Discharge capacity [A.h]"].entries
+            v = st["Voltage [V]"].entries
+            q = q - q[0]
+            o = np.argsort(v)
+            return np.interp(QV_GRID, v[o], q[o])
+    return None
 
 
 def simulate(sc: Scenario, mechanisms=MECHANISMS, overrides: dict | None = None,
              model: str = "SPMe", nominal_capacity_Ah: float | None = None,
-             save_every: int = 10, use_cache: bool = True) -> pd.DataFrame:
+             save_every: int = 10, use_cache: bool = True, qv_cycles=()) -> pd.DataFrame:
     """Simula o cenário e devolve uma linha por ciclo.
 
-    ``overrides``: parâmetros do PyBaMM a trocar (calibração, sensibilidade, surrogate).
+    ``cycle_capacity_Ah`` é a capacidade na corrente do próprio cenário (a 4C no Severson),
+    tirada do Ah que passou no ciclo: carga e descarga completas, então metade do total. Bate
+    com a capacidade medida na curva salva até a quarta casa. ``qv_cycles``: ciclos em que a
+    curva Q(V) da descarga é guardada (em ``df.attrs["qv"]``, ciclo -> vetor em ``QV_GRID``).
+
+    ``overrides``: parâmetros do PyBaMM a trocar (calibração, sensibilidade, surrogate). Se
+    trouxer ``CURRENT_LAM_KEY``, a perda de material ativo passa a ser a proporcional à corrente.
     ``discharge_capacity_Ah`` (capacidade medida na descarga do próprio cenário) só é
     preenchida a cada ``save_every`` ciclos para poupar memória; ``esoh_capacity_Ah``
     (capacidade a baixa corrente pelo balanço de lítio) vem em todos os ciclos.
     """
     overrides = dict(overrides or {})
-    key = _key(sc, mechanisms, overrides, model, nominal_capacity_Ah)
+    key = _key(sc, mechanisms, overrides, model, nominal_capacity_Ah, qv_cycles)
     path = CACHE / f"{sc.name}_{key}.parquet"
+    qv_path = path.with_suffix(".qv.npz")
     if use_cache and path.exists():
-        return pd.read_parquet(path)
+        df = pd.read_parquet(path)
+        if qv_cycles and qv_path.exists():
+            z = np.load(qv_path)
+            df.attrs["qv"] = {int(k[1:]): z[k] for k in z.files}
+        return df
 
     pv = base_parameters(sc.chemistry, nominal_capacity_Ah)
-    pv.update(overrides)
-    opts = degradation_options(sc.chemistry, mechanisms)
+    lam = "current" if CURRENT_LAM_KEY in overrides else "stress"
+    pv.update(apply_current_lam(pv, overrides))
+    opts = degradation_options(sc.chemistry, mechanisms, lam=lam)
     m = getattr(pybamm.lithium_ion, model)(opts)
     sim = pybamm.Simulation(m, parameter_values=pv, experiment=experiment(sc),
                             solver=pybamm.IDAKLUSolver())
     t0 = time.time()
     n_total = len(sim.experiment.cycles)
-    save = sorted(set(range(0, n_total, save_every)) | {n_total - 1})
+    save = sorted(set(range(0, n_total, save_every)) | {n_total - 1}
+                  | {c - 1 for c in qv_cycles if c <= n_total})
     status = "ok"
     try:
         sol = sim.solve(save_at_cycles=[c + 1 for c in save])
@@ -99,6 +137,16 @@ def simulate(sc: Scenario, mechanisms=MECHANISMS, overrides: dict | None = None,
         except Exception:
             pass
     df["discharge_capacity_Ah"] = dcap
+    thr = df["throughput_Ah"].to_numpy()
+    cc = np.diff(np.r_[0.0, thr]) / 2
+    cc[0] = np.nan  # o primeiro ciclo começa da carga inicial, não de uma carga completa
+    df["cycle_capacity_Ah"] = cc if sc.kind != "storage" else np.nan
+    qv = {}
+    for c in qv_cycles:
+        if c - 1 < len(sol.cycles) and c <= n and sol.cycles[c - 1] is not None:
+            curve = _discharge_qv(sol.cycles[c - 1])
+            if curve is not None:
+                qv[int(c)] = curve
     nominal = float(pv["Nominal cell capacity [A.h]"])
     df["nominal_capacity_Ah"] = nominal
     df["soh"] = df["esoh_capacity_Ah"] / df["esoh_capacity_Ah"].iloc[0]
@@ -111,6 +159,9 @@ def simulate(sc: Scenario, mechanisms=MECHANISMS, overrides: dict | None = None,
         df["days"] = df["time_h"] / 24
     CACHE.mkdir(parents=True, exist_ok=True)
     df.to_parquet(path)
+    if qv_cycles:
+        np.savez_compressed(qv_path, **{f"c{k}": v for k, v in qv.items()})
+        df.attrs["qv"] = qv
     return df
 
 

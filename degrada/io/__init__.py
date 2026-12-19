@@ -13,7 +13,7 @@ from ._common import STANDARD_COLUMNS
 from .calce import load_calce
 from .nasa import load_nasa
 from .oxford import load_oxford
-from .severson import load_severson, load_severson_qdlin
+from .severson import load_severson, load_severson_qdlin, parse_policy, severson_policies
 
 PROCESSED_FILES = {
     "nasa_pcoe": "nasa_pcoe.parquet",
@@ -30,4 +30,6 @@ __all__ = [
     "load_oxford",
     "load_severson",
     "load_severson_qdlin",
+    "parse_policy",
+    "severson_policies",
 ]

@@ -52,14 +52,44 @@ def lfp_prada(nominal_capacity_Ah: float | None = None) -> pybamm.ParameterValue
     return pv
 
 
+# Célula do Severson (A123 APR18650M1A, 1,1 Ah). Com a difusividade do grafite do Prada2013
+# (3e-15 m2/s) a célula simulada só entrega 0,54 Ah a 4C, porque a superfície das partículas de
+# grafite esvazia antes do interior; as células reais entregam 1,07 Ah. O valor abaixo foi
+# ajustado para a capacidade a 4C do ciclo 2 bater com a mediana medida (1,074 Ah) e fica
+# dentro da faixa publicada para grafite (1e-14 a 1e-13 m2/s).
+SEVERSON_NOMINAL_AH = 1.1
+SEVERSON_CELL = {"Negative particle diffusivity [m2.s-1]": 1.06e-13}
+
+# Perda de material ativo proporcional à corrente (opção "current-driven" do PyBaMM). Com o
+# grafite rápido acima, a perda causada por tensão mecânica quase some (a tensão vem da
+# diferença de concentração dentro da partícula), então a célula do Severson usa esta. O
+# PyBaMM soma a função direto em d(fração de material)/dt com o sinal da corrente; aqui ela
+# recebe o módulo, para só tirar material. O coeficiente entra nos overrides por esta chave
+# (um número), e ``apply_current_lam`` troca pela função.
+CURRENT_LAM_KEY = "Negative electrode current-driven LAM coefficient [m2.A-1.s-1]"
+
+
+def apply_current_lam(pv: pybamm.ParameterValues, overrides: dict) -> dict:
+    """Tira ``CURRENT_LAM_KEY`` de ``overrides`` e põe a função correspondente em ``pv``."""
+    ov = dict(overrides)
+    beta = ov.pop(CURRENT_LAM_KEY, None)
+    if beta is not None:
+        b = float(beta)
+        pv.update({"Negative electrode current-driven LAM rate":
+                   lambda i, T: -b * pybamm.sqrt(i ** 2 + 1e-6)})
+    return ov
+
+
 # Mecanismos ligáveis um a um (Fase 2, tarefa 2).
 MECHANISMS = ("SEI", "plating", "cracking", "LAM")
 
 
-def degradation_options(chemistry: str, mechanisms=MECHANISMS) -> dict:
+def degradation_options(chemistry: str, mechanisms=MECHANISMS, lam: str = "stress") -> dict:
     """Opções do modelo PyBaMM para os mecanismos pedidos.
 
     chemistry: "nmc" ou "lfp". No LFP a mecânica e o LAM ficam só no grafite.
+    lam: "stress" (padrão, ligada à tensão mecânica) ou "current" (proporcional à corrente,
+    usada na célula do Severson; só no grafite).
     """
     mech = set(mechanisms)
     unknown = mech - set(MECHANISMS)
@@ -77,7 +107,9 @@ def degradation_options(chemistry: str, mechanisms=MECHANISMS) -> dict:
         opts["particle mechanics"] = ("swelling and cracking", pos_mech)
         if "SEI" in mech:
             opts["SEI on cracks"] = "true"
-    if "LAM" in mech:
+    if "LAM" in mech and lam == "current":
+        opts["loss of active material"] = ("current-driven", "none")
+    elif "LAM" in mech:
         if "particle mechanics" not in opts:
             opts["particle mechanics"] = ("swelling only", pos_mech)
         opts["loss of active material"] = (

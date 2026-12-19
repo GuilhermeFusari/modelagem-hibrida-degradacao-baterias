@@ -119,6 +119,18 @@ apagado, só marcado.
   `degrada.io.load_severson_qdlin` (curvas). Lotes: `b1`=2017-05-12,
   `b2`=2017-06-30, `b3`=2018-04-12. Extras: `batch`, `split`, `cycle_life`,
   `discharge_time` (min), `tdlin_mean_C`.
+- **Protocolo de carga de cada célula**: o espelho não traz. A tabela
+  `degrada/io/severson_policies.csv` (no git, 124 linhas) vem de
+  <https://github.com/Jayanthachar08/Capstone_Project>, commit
+  `e2e4f3cc437bd8cc5afd31203a63dc4bb1494b6c`,
+  `data/processed/cells_metadata.csv` (sha256
+  `d7dbfb4debe8dfd58196929b66d237aae18d39f6e901cac5a460c6af453f152c`), lida
+  dos `.mat` originais (campo `policy_readable`). Conferência: as 124 células
+  daqui estão lá com a vida útil idêntica, e o protocolo bate em todas com
+  outras quatro tabelas independentes no GitHub. Uma quinta tabela foi
+  descartada: veio de outra versão do lote 2 e a vida não batia em 31 de 42
+  células. Leitor: `degrada.io.severson_policies` (C1, ponto de troca, C2,
+  `newstructure`).
 - `data/processed/severson_qdlin.npz`: `qdlin_Ah` (124, 2, 1000) para os
   ciclos 10 e 100, `tdlin_C` igual, `voltage_V` (1000), `cell_id`, `batch`,
   `split`, `cycle_life`, `cycle_used`. Sanidade: log10 var(Q100 − Q10) tem

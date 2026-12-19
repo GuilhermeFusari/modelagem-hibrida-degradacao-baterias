@@ -31,8 +31,14 @@ def median_curve(df: pd.DataFrame, max_cycle: int, step: int = 10) -> pd.DataFra
 
 def calibrate_one(sc: Scenario, target: pd.DataFrame, param: str, log10_bounds: tuple,
                   base_overrides: dict | None = None, nominal_capacity_Ah=None,
-                  maxiter: int = 10, verbose: bool = True) -> dict:
-    """Acha o valor de ``param`` que melhor reproduz ``target`` (colunas cycle, soh_rel)."""
+                  maxiter: int = 10, verbose: bool = True,
+                  capacity: str = "cycle_capacity_Ah") -> dict:
+    """Acha o valor de ``param`` que melhor reproduz ``target`` (colunas cycle, soh_rel).
+
+    ``capacity``: coluna da simulação comparada ao alvo. O padrão é a capacidade na corrente do
+    próprio ensaio (a 4C no Severson), a mesma grandeza medida; ``esoh_capacity_Ah`` é a
+    capacidade a baixa corrente, usada na primeira versão.
+    """
     base = dict(base_overrides or {})
     hist = []
 
@@ -40,7 +46,8 @@ def calibrate_one(sc: Scenario, target: pd.DataFrame, param: str, log10_bounds: 
         ov = {**base, param: float(10 ** x)}
         df = simulate(sc, overrides=ov, nominal_capacity_Ah=nominal_capacity_Ah,
                       save_every=10_000)
-        sim = df["esoh_capacity_Ah"] / df["esoh_capacity_Ah"].iloc[min(1, len(df) - 1)]
+        col = capacity if capacity in df and df[capacity].notna().sum() > 1 else "esoh_capacity_Ah"
+        sim = df[col] / df[col].iloc[min(1, len(df) - 1)]
         pred = np.interp(target["cycle"], df["cycle"], sim, right=np.nan)
         err = pred - target["soh_rel"].to_numpy()
         # ciclos que a simulação não alcançou contam como erro grande

@@ -44,3 +44,41 @@ def test_cycle_features_and_dq_stats():
     s = dq_stats(np.zeros((5, 200)), rng.normal(0, 0.01, (5, 200)))
     assert {"log_var_dq", "log_skew_dq", "log_kurt_dq"} <= set(s.columns)
     assert np.isfinite(s.to_numpy()).all()
+
+
+def test_fit_cell_severson_recupera_parametros():
+    """Com modelos de brinquedo (curvas que dependem dos parâmetros de forma conhecida), o
+    ajuste deve voltar aos parâmetros que geraram a célula."""
+    import numpy as np
+
+    from degrada.early.hybrid import fit_cell_severson
+    from degrada.surrogate.generator import SEVERSON_DEGRADATION
+
+    rs = list(SEVERSON_DEGRADATION.values())
+
+    def u_of(X):
+        return np.column_stack([(np.log10(X[:, 3 + j]) - np.log10(r.lo))
+                                / (np.log10(r.hi) - np.log10(r.lo)) for j, r in enumerate(rs)])
+
+    class Cap:
+        def predict(self, X):
+            u = u_of(X)
+            t = np.arange(1, 201)
+            return 1 - 0.0002 * (u[:, [2]] + 0.3 * u[:, [1]]) * t, None
+
+    class DQ:
+        def predict(self, X):
+            u = u_of(X)
+            v = np.linspace(0, 1, 100)
+            return -0.01 * (u[:, [1]] * v + u[:, [2]] * v ** 3 + 0.5 * u[:, [0]] * np.sin(6 * v)), None
+
+    alvo = np.array([[0.3, 0.6, 0.8]])
+    Xa = np.array([[5.4, 0.4, 3.6] + [10 ** (np.log10(r.lo) + a * (np.log10(r.hi) - np.log10(r.lo)))
+                                      for r, a in zip(rs, alvo[0])]])
+    c = np.arange(2, 101)
+    out = fit_cell_severson(Cap(), DQ(), {"c1": 5.4, "soc1": 0.4, "c2": 3.6}, c,
+                            Cap().predict(Xa)[0][0][c - 1], DQ().predict(Xa)[0][0])
+    est = [out[k] for k in out if k.startswith("log10_")]
+    true = [np.log10(v) for v in Xa[0, 3:]]
+    assert np.allclose(est, true, atol=0.1)
+    assert out["fit_rmse_dq"] < 1e-3

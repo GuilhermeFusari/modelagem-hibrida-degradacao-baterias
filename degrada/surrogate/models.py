@@ -7,14 +7,18 @@ import numpy as np
 import torch
 from torch import nn
 
-from degrada.surrogate.generator import DEGRADATION, INPUTS, USAGE
+from degrada.surrogate.generator import spaces
 
 
-def encode_inputs(X: np.ndarray) -> np.ndarray:
-    """Normaliza as entradas para [0, 1] (log10 nos parâmetros de degradação)."""
-    ranges = {**USAGE, **DEGRADATION}
+def encode_inputs(X: np.ndarray, mode: str = "cycle") -> np.ndarray:
+    """Normaliza as entradas para [0, 1] (log10 nos parâmetros de degradação).
+
+    ``mode``: "cycle" (uso genérico) ou "severson" (protocolo de carga rápida do Severson).
+    """
+    usage, degr = spaces(mode)
+    ranges = {**usage, **degr}
     out = np.empty_like(X, dtype=np.float32)
-    for i, k in enumerate(INPUTS):
+    for i, k in enumerate(ranges):
         r = ranges[k]
         if r.log:
             out[:, i] = (np.log10(X[:, i]) - np.log10(r.lo)) / (np.log10(r.hi) - np.log10(r.lo))
@@ -126,15 +130,16 @@ class _Banded:
 class PCAMLPEnsemble(_Banded):
     """Entradas -> coeficientes PCA da curva de SOH; 5 redes com sementes diferentes."""
 
-    def __init__(self, n_members=5, k=8, width=128, depth=3, epochs=800, lr=2e-3):
+    def __init__(self, n_members=5, k=8, width=128, depth=3, epochs=800, lr=2e-3,
+                 mode: str = "cycle"):
         self.n_members, self.k, self.width, self.depth = n_members, k, width, depth
-        self.epochs, self.lr = epochs, lr
+        self.epochs, self.lr, self.mode = epochs, lr, mode
 
     def fit(self, X, Y):
         self.pca = PCA(self.k).fit(Y)
         Z = self.pca.transform(Y)
         self.zmu, self.zsd = Z.mean(0), Z.std(0) + 1e-12
-        xb = torch.tensor(encode_inputs(X))
+        xb = torch.tensor(encode_inputs(X, self.mode))
         yb = torch.tensor(((Z - self.zmu) / self.zsd).astype(np.float32))
         self.members = []
         for s in range(self.n_members):
@@ -145,7 +150,7 @@ class PCAMLPEnsemble(_Banded):
 
     @torch.no_grad()
     def predict_members(self, X) -> np.ndarray:
-        xb = torch.tensor(encode_inputs(X))
+        xb = torch.tensor(encode_inputs(X, getattr(self, "mode", "cycle")))
         outs = [m(xb).numpy() * self.zsd + self.zmu for m in self.members]
         return np.stack([self.pca.inverse(z) for z in outs])  # (M, N, T)
 
@@ -155,12 +160,14 @@ class PCAMLPEnsemble(_Banded):
 
 
 class GRUEnsemble(_Banded):
-    def __init__(self, n_members=5, hidden=64, epochs=150, lr=3e-3, stride=5):
+    def __init__(self, n_members=5, hidden=64, epochs=150, lr=3e-3, stride=5,
+                 mode: str = "cycle"):
         self.n_members, self.hidden, self.epochs, self.lr = n_members, hidden, epochs, lr
+        self.mode = mode
         self.stride = stride  # um passo do GRU = ``stride`` ciclos
 
     def _seq(self, X, T):
-        x = encode_inputs(X)
+        x = encode_inputs(X, getattr(self, "mode", "cycle"))
         return torch.tensor(np.repeat(x[:, None, :], T, axis=1))
 
     def fit(self, X, Y):
